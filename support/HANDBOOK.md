@@ -398,12 +398,13 @@ make test-all                     # PHP_VERSION from .env
 make test-all PHP_VERSION=8.5     # check a different version
 ```
 
-Seventeen stages, ordered by runtime — whatever needs no image runs first:
+Eighteen stages, ordered by runtime — whatever needs no image runs first:
 
 | Stage | Scope |
 |---|---|
 | `test-lint` | hadolint over four Dockerfiles, shellcheck over all shell files |
 | `test-due` | eight cases for the decision in `check-due.sh`, half of them failed lookups that must not read as "up to date" |
+| `test-notify` | when the Slack message is sent and what it says, a failed delivery included |
 | `test-bake` | thirteen cases against the resolved bake definition: `base`/`fpm` dependency chains, tag set, `base` is not published |
 | `test-phpini` | 34 cases against the profile library, without a container |
 | `test-user` | 27 cases against the UID/GID library, in `alpine:$ALPINE_VERSION` |
@@ -503,9 +504,10 @@ rebuilds only what needs it, see [The daily security check](#the-daily-security-
 |---|---|
 | `check` | the PHP versions of this run: on schedule those `make check-due` finds outdated, otherwise all |
 | `pins` | schedule only: one GitHub issue per newer PECL or Composer release (`make check-pins`) |
-| `lint` | `make test-static` (`test-lint` + `test-bake` + `test-due`, version-independent) |
+| `lint` | `make test-static` (`test-lint` + `test-bake` + `test-due` + `test-notify`, version-independent) |
 | `build-test` | matrix over the versions from `check`, each `make test-image-suite`, then Trivy |
 | `publish` | multi-arch build and push with SBOM and provenance attestation — a `main` merge (path-filtered), the daily schedule for the versions found due, or `workflow_dispatch`, gated by `PUBLISH_ENABLED` |
+| `notify` | one Slack message when images were published, a job failed, or a pinned part has a newer release; a quiet day sends nothing. Needs the repository secret `SLACK_WEBHOOK_URL`, an incoming webhook; without it the job only warns |
 
 **A publishing run cannot be cancelled by a commit.** The concurrency group
 carries the trigger, and only `push` and `pull_request` cancel what is already
@@ -516,7 +518,7 @@ property of the arriving run, not of the one being cancelled.
 `test-static` and `test-image-suite` (`support/makefiles/test.mk`) split
 `make test-all` into its version-independent and per-version halves so the
 former doesn't rerun in every matrix job. Locally, `make test-all` still runs
-all seventeen stages in one go.
+all eighteen stages in one go.
 
 ### The daily security check
 

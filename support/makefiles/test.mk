@@ -50,7 +50,7 @@ SHELL_FILES = src/shared/entrypoint/entrypoint.sh \
               src/web/s6/php-fpm/run src/web/s6/php-fpm/finish \
               src/web/s6/nginx/run src/web/s6/nginx/finish \
               src/web/s6/.s6-svscan/finish \
-              support/check-due.sh support/check-pins.sh \
+              support/check-due.sh support/check-pins.sh support/notify-slack.sh \
               $(wildcard $(TESTS_DIR)/*.sh)
 
 DOCKERFILES = src/base/Dockerfile src/cli/Dockerfile src/fpm/Dockerfile src/web/Dockerfile
@@ -82,6 +82,10 @@ test-bake: ## Resolved bake definition: base dependency and tag set
 test-due: ## Decision of the daily check: what counts as due, and that errors never read as "up to date"
 	@bash $(TESTS_DIR)/check-due-decision.sh
 .PHONY: test-due
+
+test-notify: ## Slack message of a publishing run: when it speaks up and what it says
+	@bash $(TESTS_DIR)/check-notify-slack.sh
+.PHONY: test-notify
 
 test-user: ## UID/GID alignment in isolation (lib-user.sh, in alpine)
 	@docker run --rm --platform linux/amd64 \
@@ -184,7 +188,7 @@ test-boot: test-images ## Start cli and fpm; fpm becomes healthy (FastCGI ping)
 # TEST_STATIC_STAGES are PHP-version-independent (no PHP_VERSION, no
 # CLI/FPM_TEST_IMAGE, no test-images dependency). TEST_IMAGE_STAGES is
 # everything else, unchanged in order.
-TEST_STATIC_STAGES = test-lint test-bake test-due
+TEST_STATIC_STAGES = test-lint test-bake test-due test-notify
 TEST_IMAGE_STAGES  = test-phpini test-user test-boot test-labels test-extensions test-app-env test-uid test-uid-linux test-opcache test-nginx test-web test-hardening test-restricted test-demo
 
 test-static: $(TEST_STATIC_STAGES) ## Version-independent checks only (no image)
