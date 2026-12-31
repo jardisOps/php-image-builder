@@ -507,7 +507,7 @@ rebuilds only what needs it, see [The daily security check](#the-daily-security-
 | `lint` | `make test-static` (`test-lint` + `test-bake` + `test-due` + `test-notify`, version-independent) |
 | `build-test` | matrix over the versions from `check`, each `make test-image-suite`, then Trivy |
 | `publish` | multi-arch build and push with SBOM and provenance attestation — a `main` merge (path-filtered), the daily schedule for the versions found due, or `workflow_dispatch`, gated by `PUBLISH_ENABLED` |
-| `notify` | one Slack message when images were published, a job failed, or a pinned part has a newer release; a quiet day sends nothing. Needs the repository secret `SLACK_WEBHOOK_URL`, an incoming webhook; without it the job only warns |
+| `notify` | one Slack message when images were published, a job failed, or a pinned part has a newer release; a quiet day sends nothing. The message is German; its texts are in `support/notify-slack.de.json`. Needs the repository secret `SLACK_WEBHOOK_URL`, an incoming webhook; without it the job only warns |
 
 **A publishing run cannot be cancelled by a commit.** The concurrency group
 carries the trigger, and only `push` and `pull_request` cancel what is already
