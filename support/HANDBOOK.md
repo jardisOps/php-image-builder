@@ -398,11 +398,12 @@ make test-all                     # PHP_VERSION from .env
 make test-all PHP_VERSION=8.5     # check a different version
 ```
 
-Sixteen stages, ordered by runtime — whatever needs no image runs first:
+Seventeen stages, ordered by runtime — whatever needs no image runs first:
 
 | Stage | Scope |
 |---|---|
 | `test-lint` | hadolint over four Dockerfiles, shellcheck over all shell files |
+| `test-due` | eight cases for the decision in `check-due.sh`, half of them failed lookups that must not read as "up to date" |
 | `test-bake` | thirteen cases against the resolved bake definition: `base`/`fpm` dependency chains, tag set, `base` is not published |
 | `test-phpini` | 34 cases against the profile library, without a container |
 | `test-user` | 27 cases against the UID/GID library, in `alpine:$ALPINE_VERSION` |
@@ -494,27 +495,53 @@ test run checks against — they belong beside it, not inside it.
 ## CI and publishing
 
 `.github/workflows/ci.yml` is the single workflow. Triggers: push to `main`,
-pull requests, manual dispatch, and a monthly schedule on the 1st at 02:00 UTC
-(with a keepalive job against GitHub's 60-day shutdown). The monthly run is what
-keeps the base-image patch level current; cron cannot express "every four weeks"
-without the interval jumping between 28 and 3 days.
+pull requests, manual dispatch, and a daily schedule at 03:23 UTC (with a
+keepalive job against GitHub's 60-day shutdown). The daily run looks first and
+rebuilds only what needs it, see [The daily security check](#the-daily-security-check).
 
 | Job | Contents |
 |---|---|
-| `lint` | `make test-static` (`test-lint` + `test-bake`, version-independent) |
-| `build-test` | matrix 8.3 / 8.4 / 8.5, each `make test-image-suite`, then Trivy |
-| `publish` | multi-arch build and push with SBOM and provenance attestation — a `main` merge (path-filtered), the monthly schedule, or `workflow_dispatch`, gated by `PUBLISH_ENABLED` |
+| `check` | the PHP versions of this run: on schedule those `make check-due` finds outdated, otherwise all |
+| `pins` | schedule only: one GitHub issue per newer PECL or Composer release (`make check-pins`) |
+| `lint` | `make test-static` (`test-lint` + `test-bake` + `test-due`, version-independent) |
+| `build-test` | matrix over the versions from `check`, each `make test-image-suite`, then Trivy |
+| `publish` | multi-arch build and push with SBOM and provenance attestation — a `main` merge (path-filtered), the daily schedule for the versions found due, or `workflow_dispatch`, gated by `PUBLISH_ENABLED` |
 
 **A publishing run cannot be cancelled by a commit.** The concurrency group
 carries the trigger, and only `push` and `pull_request` cancel what is already
-running. Otherwise a commit landing on `main` during the monthly run would
+running. Otherwise a commit landing on `main` during the scheduled run would
 interrupt a `--push` halfway through its manifest — `cancel-in-progress` is a
 property of the arriving run, not of the one being cancelled.
 
 `test-static` and `test-image-suite` (`support/makefiles/test.mk`) split
 `make test-all` into its version-independent and per-version halves so the
 former doesn't rerun in every matrix job. Locally, `make test-all` still runs
-all sixteen stages in one go.
+all seventeen stages in one go.
+
+### The daily security check
+
+`make check-due` compares what is published with what is available and prints
+the PHP versions that need a rebuild as a JSON array. It works locally and in
+CI alike, reads the registry, and builds nothing. A version is due when
+
+- the published `phpweb` no longer sits on the current official PHP image —
+  compared by layers, for amd64 and arm64, because the digest of the official
+  tag also moves for architectures this repo does not build; or
+- Trivy finds a CRITICAL/HIGH with an available fix in it. This catches Alpine
+  packages fixed without a new PHP image. PHP itself is not an Alpine package
+  and invisible to Trivy, which is why the first criterion exists.
+
+A failed lookup ends the run red; it never counts as "up to date". If a finding
+survives the rebuild, the gate in `build-test` stops the run before anything is
+published, and the run is red every day until the fix really reaches Alpine.
+A version that fails `build-test` holds back the others of the same run.
+
+`make check-pins` covers what no rebuild moves: the PECL extensions and
+Composer, pinned in `.env`. It only reports. In CI each newer release becomes
+one issue; closing it means "seen", it is not opened again.
+
+The GitHub Actions themselves are pinned to commits, raised weekly by
+`.github/dependabot.yml`.
 
 **Trivy blocks** on CRITICAL/HIGH **with an available fix** (`ignore-unfixed`).
 Such a finding means our image is behind the patch level — so the gate is
@@ -598,7 +625,7 @@ manifest — a rebuild of the push path, deliberately not done here.
 >
 > See [Who is allowed to publish](../README.md#who-is-allowed-to-publish) in
 > the README: `PUBLISH_ENABLED` is the one switch, and a `main` merge that
-> touches the build inputs, the monthly schedule, or `workflow_dispatch` each
+> touches the build inputs, the daily schedule for due versions, or `workflow_dispatch` each
 > publish once it is on.
 >
 > What is published today: `:<ver>` and the immutable `:<ver>-<date>` twin for

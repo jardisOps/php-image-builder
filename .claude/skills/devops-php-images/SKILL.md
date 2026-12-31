@@ -52,8 +52,8 @@ with the same tag set.
 - **Production needs `APP_ENV=prod` explicitly** — the images ship with
   `dev`. `prod` with active Xdebug aborts startup.
 - No `sshd`; `expose_php=Off`, `server_tokens off`; CI blocks publishing on
-  fixable CRITICAL/HIGH CVEs (Trivy). Alpine/PHP patches arrive with each
-  rebuild (merge to `main`, monthly schedule) — pin `:<ver>-<date>` and bump
+  fixable CRITICAL/HIGH CVEs (Trivy). A daily check rebuilds
+  every version with a newer PHP base or a fixable CVE — pin `:<ver>-<date>` and bump
   it to take them.
 
 ## nginx: one template, two consumption modes
@@ -76,5 +76,5 @@ projects (their house rule: no Dockerfile in the app template). Extensions land
 in `src/shared/php-extensions.env`; target-specific start logic goes into
 `/usr/local/lib/entrypoint.d/`. Publishing is gated by the repository
 variable `PUBLISH_ENABLED` (on since 2026-08-30): a merge to `main` that touches
-the build inputs, the monthly schedule and a manual trigger each publish; a
+the build inputs, the daily schedule (due versions only) and a manual trigger each publish; a
 commit on any other branch never does.

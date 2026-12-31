@@ -23,7 +23,7 @@ start.
 
 > **The detailed version lives in the [handbook](support/HANDBOOK.md)** — every
 > target, all `.env` groups, the `APP_ENV` profiles, runtime UID/GID, the nginx
-> template, running without root, the sixteen test stages and CI.
+> template, running without root, the seventeen test stages and CI.
 
 ---
 
@@ -42,7 +42,7 @@ start.
 make help          # every target with its help text
 make info          # the resolved build configuration
 make build         # cli + fpm + web for PHP_VERSION from .env, loaded locally
-make test-all      # the full test run (sixteen stages)
+make test-all      # the full test run (seventeen stages)
 make demo-up       # demo stack: mariadb + fpm + official nginx
 ```
 
@@ -54,7 +54,8 @@ make demo-up       # demo stack: mariadb + fpm + official nginx
 |---|---|
 | `make build` / `build-all` | one PHP version from `.env` / the whole matrix |
 | `make bake-print` | the resolved bake definition, builds nothing |
-| `make test-all` | the test run, sixteen stages — stages can be run individually |
+| `make test-all` | the test run, seventeen stages — stages can be run individually |
+| `make check-due` / `make check-pins` | which published versions need a security rebuild / which pinned extensions are behind — both only read |
 | `make demo-up` / `demo-down` | demo stack on `http://localhost:8088` |
 | `make disk-usage` | what Docker occupies and how much of it comes from this repo — **deletes nothing** |
 | `make clean` / `clean-all` | clean up; `clean-system` is global and guarded by `CONFIRM=ja` |
@@ -127,18 +128,18 @@ One switch gates all three triggers (decision Rolf 2026-08-30):
 | Condition | State |
 |---|---|
 | repository variable `PUBLISH_ENABLED` is exactly `true` | `true` since 2026-08-30 — every merge to `main` that touches the build inputs publishes |
-| trigger is a merge to `main` (path-filtered), the monthly schedule, or a manual `workflow_dispatch` | any of the three publishes once the switch is on |
+| trigger is a merge to `main` (path-filtered), the daily schedule, or a manual `workflow_dispatch` | any of the three publishes once the switch is on |
 
 Publishing overwrites the floating `:<ver>` and `:latest` tags that running
 projects pull — the one step here with external effect, so the switch stays
 the single guard. A merge to `main` that touches the build inputs (the same
-path filter that triggers CI) now publishes automatically; the monthly
-schedule still runs on its own cadence to pick up a patched base image even
-without a merge, and `workflow_dispatch` stays available for a deliberate,
+path filter that triggers CI) now publishes automatically; the daily
+schedule rebuilds the versions that have a newer PHP base or a fixable CVE,
+and `workflow_dispatch` stays available for a deliberate,
 staged rollout.
 
 The switch is **not** limited to one PHP version: with it on, a scheduled run
-publishes the whole matrix. Narrowing to a single version is a property of the
+publishes every version that is due. Narrowing to a single version is a property of the
 `workflow_dispatch` input `php_versions`.
 
 `make push` and `make push-all` are the manual path and stay out of CI.
