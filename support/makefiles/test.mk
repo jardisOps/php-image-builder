@@ -33,8 +33,10 @@ TESTS_DIR = tests
 # Static checks — no image required
 # ---------------------------------------------------------------------------
 HADOLINT_CONFIG  ?= support/hadolint.yaml
-HADOLINT_IMAGE   ?= hadolint/hadolint:latest
-SHELLCHECK_IMAGE ?= koalaman/shellcheck:stable
+# Pinned: a floating tag brings new rules overnight, and a red lint job would
+# hold back the daily security rebuild.
+HADOLINT_IMAGE   ?= hadolint/hadolint:v2.20.0@sha256:7e7f666cce0dbb21a0e4b0fea3de46ad2bb721202c45ec6653412292fce94d42
+SHELLCHECK_IMAGE ?= koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149
 
 # All shell files in the repo. php-extensions.env is sourced, not executed,
 # but belongs to the same check.
@@ -48,6 +50,7 @@ SHELL_FILES = src/shared/entrypoint/entrypoint.sh \
               src/web/s6/php-fpm/run src/web/s6/php-fpm/finish \
               src/web/s6/nginx/run src/web/s6/nginx/finish \
               src/web/s6/.s6-svscan/finish \
+              support/check-due.sh support/check-pins.sh \
               $(wildcard $(TESTS_DIR)/*.sh)
 
 DOCKERFILES = src/base/Dockerfile src/cli/Dockerfile src/fpm/Dockerfile src/web/Dockerfile
@@ -75,6 +78,10 @@ test-phpini: ## APP_ENV profiles, precedence rule, and validation (lib-phpini.sh
 test-bake: ## Resolved bake definition: base dependency and tag set
 	@bash $(TESTS_DIR)/check-bake-graph.sh
 .PHONY: test-bake
+
+test-due: ## Decision of the daily check: what counts as due, and that errors never read as "up to date"
+	@bash $(TESTS_DIR)/check-due-decision.sh
+.PHONY: test-due
 
 test-user: ## UID/GID alignment in isolation (lib-user.sh, in alpine)
 	@docker run --rm --platform linux/amd64 \
@@ -177,7 +184,7 @@ test-boot: test-images ## Start cli and fpm; fpm becomes healthy (FastCGI ping)
 # TEST_STATIC_STAGES are PHP-version-independent (no PHP_VERSION, no
 # CLI/FPM_TEST_IMAGE, no test-images dependency). TEST_IMAGE_STAGES is
 # everything else, unchanged in order.
-TEST_STATIC_STAGES = test-lint test-bake
+TEST_STATIC_STAGES = test-lint test-bake test-due
 TEST_IMAGE_STAGES  = test-phpini test-user test-boot test-labels test-extensions test-app-env test-uid test-uid-linux test-opcache test-nginx test-web test-hardening test-restricted test-demo
 
 test-static: $(TEST_STATIC_STAGES) ## Version-independent checks only (no image)

@@ -1,0 +1,13 @@
+# Raises the commit pins of the GitHub Actions. PECL, Composer and the PHP base
+# are not covered here: every FROM takes its version from .env, which Dependabot
+# does not resolve. The jobs `check` and `pins` in ci.yml look after those.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    target-branch: develop
+    groups:
+      actions:
+        patterns: ['*']

@@ -36,7 +36,12 @@ WEB_IMAGE = $(DOCKER_HUB)/$(IMAGE_NAME_WEB)
 # reproducible combination (e.g. headgent/phpcli:8.4-20260725 +
 # headgent/phpfpm:8.4-20260725). Overridable for a reproducible re-tag:
 # make ... IMAGE_DATE=20260725
-IMAGE_DATE ?= $(shell date -u +%Y%m%d)
+#
+# Evaluated once (`:=`), not per recipe: a run across midnight UTC would
+# otherwise build with one date and check the labels against the next.
+ifndef IMAGE_DATE
+IMAGE_DATE := $(shell date -u +%Y%m%d)
+endif
 
 # ---------------------------------------------------------------------------
 # OCI labels
@@ -175,3 +180,18 @@ define cache_flags
   esac; \
   echo ">> Cache backend: $$BACKEND, mode $(CACHE_MODE)$${SCOPE:+, scope $(CACHE_SCOPE)}"
 endef
+
+# ---------------------------------------------------------------------------
+# Security checks against what is published
+# ---------------------------------------------------------------------------
+# Pinned by digest, from ghcr.io: release tags of Trivy were hijacked in March
+# 2026, and ghcr.io does not count against the Docker Hub pull limit.
+TRIVY_IMAGE ?= ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+
+check-due: ## Which PHP versions need a security rebuild (JSON; reads the registry, builds nothing)
+	@TRIVY_IMAGE="$(TRIVY_IMAGE)" PHP_VERSIONS="$(PHP_VERSIONS)" bash support/check-due.sh
+.PHONY: check-due
+
+check-pins: ## Newer releases of the pinned PECL extensions and Composer (reports only)
+	@bash support/check-pins.sh
+.PHONY: check-pins
