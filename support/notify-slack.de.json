@@ -1,0 +1,69 @@
+{
+  "cases": {
+    "published": {
+      "title": "🟢 Neu: PHP-Images veröffentlicht ({versions})",
+      "text": "Neue PHP-Images stehen bereit. Projekte bekommen sie erst mit ihrem nächsten Neubau, bis dahin laufen sie mit dem alten Stand weiter.",
+      "steps": [
+        "In den Projekten nachsehen, ob Dependabot das neue Image schon als Pull Request vorschlägt, und den Vorschlag annehmen.",
+        "Gibt es keinen Vorschlag: im Dockerfile des Projekts den neuen Datums-Tag eintragen (Form `8.4-JJJJMMTT`) und neu bauen.",
+        "Die neue Version des Projekts ausrollen."
+      ]
+    },
+    "failed_nothing": {
+      "title": "🔴 Kritisch: PHP-Images nicht veröffentlicht",
+      "text": "Der Lauf ist gescheitert, es wurde nichts veröffentlicht. Die bisherigen Images bleiben unverändert verfügbar, neue Sicherheitskorrekturen könnten aber fehlen.",
+      "steps": [
+        "Den Lauf über den Link unten öffnen und die Fehlermeldung lesen.",
+        "Bei einem Netzfehler die gescheiterten Jobs dort neu starten.",
+        "Bei jedem anderen Fehler die Ursache beheben und die Korrektur nach `main` bringen."
+      ]
+    },
+    "failed_partly": {
+      "title": "🔴 Kritisch: PHP-Images nur teilweise veröffentlicht",
+      "text": "Der Lauf ist beim Veröffentlichen gescheitert. Einige PHP-Versionen können schon neu sein, andere sind noch auf dem alten Stand.",
+      "steps": [
+        "Den Lauf über den Link unten öffnen und nachsehen, bei welcher PHP-Version „publish“ gescheitert ist.",
+        "Bei einem Netzfehler die gescheiterten Jobs dort neu starten.",
+        "Bei jedem anderen Fehler die Ursache beheben und die Korrektur nach `main` bringen.",
+        "Projekte mit den betroffenen PHP-Versionen erst danach neu bauen."
+      ]
+    },
+    "failed_published": {
+      "title": "🔴 Kritisch: Lauf gescheitert, PHP-Images trotzdem veröffentlicht",
+      "text": "Die neuen PHP-Images stehen bereit und können benutzt werden. Ein anderer Teil des Laufs ist gescheitert.",
+      "steps": [
+        "Den Lauf über den Link unten öffnen und die Fehlermeldung lesen.",
+        "Bei einem Netzfehler die gescheiterten Jobs dort neu starten, sonst die Ursache beheben.",
+        "Projekte wie gewohnt auf die neuen Images heben: Dependabot-Vorschlag annehmen oder den neuen Datums-Tag eintragen, dann neu bauen und ausrollen."
+      ]
+    },
+    "new_pins": {
+      "title": "🟡 Warnung: Neuere Version verfügbar ({pins})",
+      "text": "Die PHP-Images enthalten Bausteine mit fest eingetragener Version. Dafür ist eine neuere Version erschienen, die nicht von selbst in die Images kommt. Sie kann Sicherheitskorrekturen enthalten.",
+      "steps": [
+        "In den Versionshinweisen nachsehen, ob Sicherheitslücken behoben wurden.",
+        "Soll die neue Version hinein: im php-image-builder in `.env` eintragen und nach `main` bringen. Die Images werden dann neu gebaut und veröffentlicht.",
+        "Das zugehörige GitHub-Issue schließen, auch wenn die alte Version bleiben soll; die Meldung kommt nicht wieder."
+      ]
+    }
+  },
+  "stepsTitle": "Was zu tun ist",
+  "detailsTitle": "Technische Details",
+  "versions": "PHP-Versionen in diesem Lauf: ",
+  "reason": "Grund: ",
+  "failed": "Gescheitert: ",
+  "run": "Lauf öffnen",
+  "jobs": {
+    "check": "Suche nach veralteten Images",
+    "pins": "Suche nach neueren Bausteinen",
+    "lint": "Prüfung der Quelldateien",
+    "build-test": "Bauen und Testen",
+    "publish": "Veröffentlichen"
+  },
+  "reasons": {
+    "started by push": "Änderung in den Hauptzweig übernommen",
+    "started by workflow_dispatch": "von Hand gestartet",
+    "new PHP base image": "neues offizielles PHP-Image",
+    "CRITICAL/HIGH with an available fix": "schwere Sicherheitslücke, für die es eine Korrektur gibt"
+  }
+}
