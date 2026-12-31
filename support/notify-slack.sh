@@ -6,37 +6,58 @@
 # part has a newer release. A run with nothing to do stays silent. All values
 # come from the `notify` job in ci.yml.
 #
+# Plain words first, then the steps, the technical part last. Every text is in
+# notify-slack.de.json; another language is another file like it. A job or a
+# reason without a text there appears as it came in.
+#
 # Without SLACK_WEBHOOK_URL it warns and succeeds, so a fork can run the
 # workflow; a message that cannot be delivered fails.
 set -euo pipefail
 
 : "${RESULTS:?}" "${PUBLISH_RESULT:?}" "${RUN_URL:?}"
 
-lines=()
-failed=$(jq -r '[to_entries[] | select(.value.result == "failure" or .value.result == "cancelled") | .key] | join(", ")' <<<"$RESULTS")
+cases=()
+failed=$(jq -c '[to_entries[] | select(.value.result == "failure" or .value.result == "cancelled") | .key]' <<<"$RESULTS")
 
-if [ -n "$failed" ]; then
-  lines+=(":red_circle: *PHP images: the run failed* ($failed)")
+if [ "$failed" != "[]" ]; then
   case "$PUBLISH_RESULT" in
-    skipped) lines+=("Nothing was published, the previous images stay in place.") ;;
-    success) lines+=("The images were published all the same.") ;;
-    *)       lines+=("Some versions may be published already, others not.") ;;
+    skipped) cases+=(failed_nothing) ;;
+    success) cases+=(failed_published) ;;
+    *)       cases+=(failed_partly) ;;
   esac
 elif [ "$PUBLISH_RESULT" = "success" ]; then
-  lines+=(":white_check_mark: *PHP images published:* $(jq -r 'join(", ")' <<<"${VERSIONS:?}")")
-  lines+=("Reason: ${REASON:?}")
-  lines+=("Projects get them with their next build on the new dated tag.")
+  : "${VERSIONS:?}" "${REASON:?}"
+  cases+=(published)
 fi
 if [ -n "${NEW_PINS:-}" ]; then
-  lines+=(":arrow_up: *Newer release of a pinned part:* $NEW_PINS")
+  cases+=(new_pins)
 fi
 
-if [ ${#lines[@]} -eq 0 ]; then
+if [ ${#cases[@]} -eq 0 ]; then
   echo "Nothing to report."
   exit 0
 fi
-lines+=("<$RUN_URL|Open the run>")
-text=$(printf '%s\n' "${lines[@]}")
+
+# The versions are empty when the check failed and [] on a quiet day; the
+# reason belongs to them.
+text=$(jq -r --argjson failed "$failed" --argjson versions "${VERSIONS:-[]}" \
+  --arg reason "${REASON:-}" --arg pins "${NEW_PINS:-}" --arg url "$RUN_URL" '
+  . as $t
+  | ($versions | join(", ")) as $versions
+  | ($pins | gsub(" available"; "") | gsub("; "; ", ")) as $pins
+  | (reduce ($t.reasons | to_entries[]) as $r ($reason; split($r.key) | join($r.value))
+      | split(";") | join("; ")) as $reason
+  | [ $ARGS.positional[] | $t.cases[.]
+      | "*\(.title)*\n\n\(.text)\n\n*\($t.stepsTitle)*\n"
+        + ([.steps | to_entries[] | "\(.key + 1). \(.value)"] | join("\n"))
+      | gsub("\\{versions\\}"; $versions) | gsub("\\{pins\\}"; $pins) ]
+    + [ [ "*\($t.detailsTitle)*",
+          (select($versions != "") | $t.versions + $versions),
+          (select($versions != "" and $reason != "") | $t.reason + $reason),
+          (select($failed != []) | $t.failed
+            + ([$failed[] | if $t.jobs[.] then "\($t.jobs[.]) (\(.))" else . end] | join(", "))),
+          "<\($url)|\($t.run)>" ] | join("\n") ]
+  | join("\n\n")' "$(dirname -- "$0")/notify-slack.de.json" --args "${cases[@]}")
 echo "$text"
 
 if [ -z "${SLACK_WEBHOOK_URL:-}" ]; then
