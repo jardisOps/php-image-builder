@@ -33,8 +33,10 @@ TESTS_DIR = tests
 # Static checks — no image required
 # ---------------------------------------------------------------------------
 HADOLINT_CONFIG  ?= support/hadolint.yaml
-HADOLINT_IMAGE   ?= hadolint/hadolint:latest
-SHELLCHECK_IMAGE ?= koalaman/shellcheck:stable
+# Pinned: a floating tag brings new rules overnight, and a red lint job would
+# hold back the daily security rebuild.
+HADOLINT_IMAGE   ?= hadolint/hadolint:v2.20.0@sha256:7e7f666cce0dbb21a0e4b0fea3de46ad2bb721202c45ec6653412292fce94d42
+SHELLCHECK_IMAGE ?= koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149
 
 # All shell files in the repo. php-extensions.env is sourced, not executed,
 # but belongs to the same check.

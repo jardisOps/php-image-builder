@@ -82,8 +82,9 @@ COPY src/shared/php-extensions.env /tmp/php-extensions.env
 # word-split. Quoted, docker-php-ext-install would receive the whole list as
 # one argument and look for an extension literally named "bcmath curl exif
 # ...". The values come from a versioned file in the repo, not from user
-# input.
-# hadolint ignore=SC2086
+# input. DL3068 (pin pecl versions): they are pinned, inside that variable,
+# which hadolint does not resolve.
+# hadolint ignore=SC2086,DL3068
 RUN set -eu; \
     echo "patch level ${IMAGE_DATE}"; \
     . /tmp/php-extensions.env; \
