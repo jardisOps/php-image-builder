@@ -138,6 +138,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       versions: ${{ steps.versions.outputs.versions }}
+      reason: ${{ steps.versions.outputs.reason }}
     steps:
       - name: Check out repository
         if: github.event_name == 'schedule'
@@ -154,17 +155,21 @@ jobs:
       - name: Decide which versions to build
         id: versions
         env:
-          SCHEDULED: ${{ github.event_name == 'schedule' }}
+          TRIGGER: ${{ github.event_name }}
           PUBLISH_ENABLED: ${{ vars.PUBLISH_ENABLED }}
         run: |
-          if [ "$SCHEDULED" != "true" ]; then
+          reason="started by $TRIGGER"
+          if [ "$TRIGGER" != "schedule" ]; then
             versions='["8.3","8.4","8.5"]'
           elif [ "$PUBLISH_ENABLED" != "true" ]; then
             versions='[]'
           else
-            versions=$(make --no-print-directory check-due)
+            versions=$(make --no-print-directory check-due 2>due.log) || { cat due.log; exit 1; }
+            cat due.log
+            reason=$(sed -n 's/^🔧 \(.*\) is due: /\1: /p' due.log | paste -sd ';' -)
           fi
           echo "versions=$versions" >> "$GITHUB_OUTPUT"
+          echo "reason=$reason" >> "$GITHUB_OUTPUT"
           echo "PHP versions in this run: \`$versions\`" >> "$GITHUB_STEP_SUMMARY"
 
   # ===========================================================================
@@ -179,14 +184,18 @@ jobs:
     permissions:
       contents: read
       issues: write
+    outputs:
+      opened: ${{ steps.issues.outputs.opened }}
     steps:
       - name: Check out repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       - name: Open an issue for every newer release
+        id: issues
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          opened=""
           behind=$(make --no-print-directory check-pins)
           known=$(gh issue list --state all --limit 1000 --json title --jq '.[].title')
           while IFS= read -r line; do
@@ -195,8 +204,10 @@ jobs:
             if ! grep -qxF "$title" <<<"$known"; then
               gh issue create --title "$title" \
                 --body "$line. Check the release notes for security fixes, then raise the pin in \`.env\`."
+              opened="${opened:+$opened; }$title"
             fi
           done <<<"$behind"
+          echo "opened=$opened" >> "$GITHUB_OUTPUT"
 
   # ===========================================================================
   # build-test — one PHP version per job
@@ -453,3 +464,29 @@ jobs:
             CACHE_SCOPE=publish-${{ matrix.php_version }} \
             CACHE_READ_SCOPES=test-${{ matrix.php_version }} \
             CACHE_MODE=${{ github.event_name == 'schedule' && 'w' || 'rw' }}
+
+  # ===========================================================================
+  # notify — one Slack message when something happened
+  # ===========================================================================
+  # Published, failed, or a newer release of a pinned part; a quiet day sends
+  # nothing. `!cancelled()` instead of the default, which would skip this job
+  # in exactly the case that matters: a failure before it. Pull requests stay
+  # out: they show their result themselves and cannot publish.
+  notify:
+    needs: [check, pins, lint, build-test, publish]
+    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Send the message
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          RESULTS: ${{ toJSON(needs) }}
+          PUBLISH_RESULT: ${{ needs.publish.result }}
+          VERSIONS: ${{ inputs.php_versions || needs.check.outputs.versions }}
+          REASON: ${{ needs.check.outputs.reason }}
+          NEW_PINS: ${{ needs.pins.outputs.opened }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: bash support/notify-slack.sh
