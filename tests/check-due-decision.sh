@@ -18,6 +18,7 @@ bad() { echo "  ❌ $1"; FAIL=$((FAIL + 1)); }
 mkdir "$WORK/bin"
 cat > "$WORK/bin/docker" <<'STUB'
 #!/bin/bash
+[ -z "${BUILDX_BUILDER:-}" ] || { echo "no builder \"$BUILDX_BUILDER\" found" >&2; exit 1; }
 index='{"manifests":[{"digest":"sha256:amd64","platform":{"os":"linux","architecture":"amd64"}},{"digest":"sha256:arm64","platform":{"os":"linux","architecture":"arm64"}}]}'
 case "$*" in
   "buildx imagetools inspect --raw "*) [ -z "${HUB_DOWN:-}" ] || { echo "429 Too Many Requests" >&2; exit 1; }
@@ -51,6 +52,7 @@ expect "same base, no finding: nothing due"          '[]|0'
 expect "new base on amd64: due"                      '["8.4","8.5"]|0' BASE_AMD64='["a","new"]'
 expect "new base on arm64 only: due"                 '["8.4","8.5"]|0' BASE_ARM64='["a","new"]'
 expect "fixable CVE: due"                            '["8.4","8.5"]|0' TRIVY_EXIT=10
+expect "builder of the Makefile is missing: no matter" '[]|0' BUILDX_BUILDER=missing
 expect "registry does not answer: error, not '[]'"   '|1' HUB_DOWN=1
 expect "base without layers: error, not '[]'"        '|1' BASE_AMD64='[]'
 expect "image cannot be pulled: error, not '[]'"     '|1' PULL_EXIT=1
