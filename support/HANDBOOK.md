@@ -403,7 +403,7 @@ Eighteen stages, ordered by runtime — whatever needs no image runs first:
 | Stage | Scope |
 |---|---|
 | `test-lint` | hadolint over four Dockerfiles, shellcheck over all shell files |
-| `test-due` | eight cases for the decision in `check-due.sh`, half of them failed lookups that must not read as "up to date" |
+| `test-due` | nine cases for the decision in `check-due.sh`, four of them failed lookups that must not read as "up to date" |
 | `test-notify` | when the Slack message is sent and what it says, a failed delivery included |
 | `test-bake` | thirteen cases against the resolved bake definition: `base`/`fpm` dependency chains, tag set, `base` is not published |
 | `test-phpini` | 34 cases against the profile library, without a container |

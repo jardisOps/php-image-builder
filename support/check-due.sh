@@ -19,6 +19,10 @@ set -euo pipefail
 
 : "${DOCKER_HUB:?}" "${IMAGE_NAME_WEB:?}" "${ALPINE_VERSION:?}" "${PHP_VERSIONS:?}" "${TRIVY_IMAGE:?}"
 
+# The Makefile exports the name of its build builder, which does not exist in the
+# `check` job, and buildx refuses even a plain lookup then. Nothing is built here.
+unset BUILDX_BUILDER
+
 ARCHS="amd64 arm64"
 FIXABLE=10 # own exit code, so a scanner error (1) is not taken for a finding
 
