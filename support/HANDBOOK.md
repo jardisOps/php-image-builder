@@ -545,6 +545,10 @@ still reads "up to date" while PHP fixes stop arriving. It only reports. In CI
 each newer release becomes one issue; closing it means "seen", it is not opened
 again.
 
+Raising `ALPINE_VERSION` moves more than the base: nginx and s6 in `phpweb` come
+from that line's package tree, unpinned. Raise it before Docker drops the pinned
+line, and run `make test-all` first.
+
 The GitHub Actions themselves are pinned to commits, raised weekly by
 `.github/dependabot.yml`.
 
