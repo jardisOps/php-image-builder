@@ -79,8 +79,9 @@ test-bake: ## Resolved bake definition: base dependency and tag set
 	@bash $(TESTS_DIR)/check-bake-graph.sh
 .PHONY: test-bake
 
-test-due: ## Decision of the daily check: what counts as due, and that errors never read as "up to date"
+test-due: ## Daily checks: what counts as due or newer, and that errors never read as "up to date"
 	@bash $(TESTS_DIR)/check-due-decision.sh
+	@bash $(TESTS_DIR)/check-pins-report.sh
 .PHONY: test-due
 
 test-notify: ## Slack message of a publishing run: when it speaks up and what it says

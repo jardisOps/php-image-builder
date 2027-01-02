@@ -403,7 +403,7 @@ Eighteen stages, ordered by runtime — whatever needs no image runs first:
 | Stage | Scope |
 |---|---|
 | `test-lint` | hadolint over four Dockerfiles, shellcheck over all shell files |
-| `test-due` | nine cases for the decision in `check-due.sh`, four of them failed lookups that must not read as "up to date" |
+| `test-due` | nine cases for the decision in `check-due.sh`, four of them failed lookups that must not read as "up to date", and four for the report of `check-pins.sh` |
 | `test-notify` | when the Slack message is sent and what it says, a failed delivery included |
 | `test-bake` | thirteen cases against the resolved bake definition: `base`/`fpm` dependency chains, tag set, `base` is not published |
 | `test-phpini` | 34 cases against the profile library, without a container |
@@ -503,7 +503,7 @@ rebuilds only what needs it, see [The daily security check](#the-daily-security-
 | Job | Contents |
 |---|---|
 | `check` | the PHP versions of this run: on schedule those `make check-due` finds outdated, otherwise all |
-| `pins` | schedule only: one GitHub issue per newer PECL or Composer release (`make check-pins`) |
+| `pins` | schedule only: one GitHub issue per newer PECL or Composer release or Alpine line (`make check-pins`) |
 | `lint` | `make test-static` (`test-lint` + `test-bake` + `test-due` + `test-notify`, version-independent) |
 | `build-test` | matrix over the versions from `check`, each `make test-image-suite`, then Trivy |
 | `publish` | multi-arch build and push with SBOM and provenance attestation — a `main` merge (path-filtered), the daily schedule for the versions found due, or `workflow_dispatch`, gated by `PUBLISH_ENABLED` |
@@ -538,9 +538,16 @@ survives the rebuild, the gate in `build-test` stops the run before anything is
 published, and the run is red every day until the fix really reaches Alpine.
 A version that fails `build-test` holds back the others of the same run.
 
-`make check-pins` covers what no rebuild moves: the PECL extensions and
-Composer, pinned in `.env`. It only reports. In CI each newer release becomes
-one issue; closing it means "seen", it is not opened again.
+`make check-pins` covers what no rebuild moves: the PECL extensions, Composer
+and the Alpine line, pinned in `.env`. Docker builds the PHP images only for the
+newest Alpine lines (two of them in January 2027); on a dropped line `check-due`
+still reads "up to date" while PHP fixes stop arriving. It only reports. In CI
+each newer release becomes one issue; closing it means "seen", it is not opened
+again.
+
+Raising `ALPINE_VERSION` moves more than the base: nginx and s6 in `phpweb` come
+from that line's package tree, unpinned. Raise it before Docker drops the pinned
+line, and run `make test-all` first.
 
 The GitHub Actions themselves are pinned to commits, raised weekly by
 `.github/dependabot.yml`.

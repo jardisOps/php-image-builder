@@ -55,7 +55,7 @@ make demo-up       # demo stack: mariadb + fpm + official nginx
 | `make build` / `build-all` | one PHP version from `.env` / the whole matrix |
 | `make bake-print` | the resolved bake definition, builds nothing |
 | `make test-all` | the test run, eighteen stages — stages can be run individually |
-| `make check-due` / `make check-pins` | which published versions need a security rebuild / which pinned extensions are behind — both only read |
+| `make check-due` / `make check-pins` | which published versions need a security rebuild / which pinned parts are behind — both only read |
 | `make demo-up` / `demo-down` | demo stack on `http://localhost:8088` |
 | `make disk-usage` | what Docker occupies and how much of it comes from this repo — **deletes nothing** |
 | `make clean` / `clean-all` | clean up; `clean-system` is global and guarded by `CONFIRM=ja` |

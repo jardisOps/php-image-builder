@@ -54,7 +54,8 @@ with the same tag set.
 - No `sshd`; `expose_php=Off`, `server_tokens off`; CI blocks publishing on
   fixable CRITICAL/HIGH CVEs (Trivy). A daily check rebuilds
   every version with a newer PHP base or a fixable CVE — pin `:<ver>-<date>` and bump
-  it to take them.
+  it to take them. A newer Alpine line is only reported (issue and Slack) and
+  raised by hand.
 
 ## nginx: one template, two consumption modes
 

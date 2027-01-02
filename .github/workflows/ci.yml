@@ -173,7 +173,7 @@ jobs:
           echo "PHP versions in this run: \`$versions\`" >> "$GITHUB_STEP_SUMMARY"
 
   # ===========================================================================
-  # pins — report newer PECL extensions and Composer
+  # pins — report newer PECL extensions, Composer and Alpine lines
   # ===========================================================================
   # No rebuild moves these and Trivy does not see them. One issue per release;
   # closing it means "seen", it is not opened again. Nothing depends on this
