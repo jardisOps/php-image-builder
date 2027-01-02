@@ -192,6 +192,6 @@ check-due: ## Which PHP versions need a security rebuild (JSON; reads the regist
 	@TRIVY_IMAGE="$(TRIVY_IMAGE)" PHP_VERSIONS="$(PHP_VERSIONS)" bash support/check-due.sh
 .PHONY: check-due
 
-check-pins: ## Newer releases of the pinned PECL extensions and Composer (reports only)
+check-pins: ## Newer releases of the pinned PECL extensions, Composer and the Alpine line (reports only)
 	@bash support/check-pins.sh
 .PHONY: check-pins
